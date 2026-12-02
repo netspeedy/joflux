@@ -8,7 +8,8 @@ The repository follows the same release shape as other netspeedy CLI tools:
   on `main` when `RELEASE_AUTOMATION_TOKEN` is configured.
 - `Release Assets` builds a wheel and source distribution, publishes them to the
   GitHub release, and attaches `SHA256SUMS`.
-- `Publish Homebrew Formula` updates `netspeedy/homebrew-joflux` on stable tags.
+- `Publish Homebrew Formula` updates `Formula/joflux.rb` in `netspeedy/homebrew-tap`
+  on stable tags.
 
 Release tags use `vMAJOR.MINOR.PATCH`. Conventional commit subjects decide the
 next version:

@@ -13,8 +13,7 @@ if ! git rev-parse --verify "${to_ref}" >/dev/null 2>&1; then
     printf -- '- Initial package, CLI, docs, and automation.\n\n'
     printf '## Installation\n\n'
     printf '```bash\n'
-    printf 'brew tap netspeedy/joflux\n'
-    printf 'brew install joflux\n'
+    printf 'brew install netspeedy/tap/joflux\n'
     printf '```\n\n'
     printf '## Published Artifacts\n\n'
     printf -- '- Python wheel and source distribution\n'
@@ -52,8 +51,7 @@ fi
 
   printf '## Installation\n\n'
   printf '```bash\n'
-  printf 'brew tap netspeedy/joflux\n'
-  printf 'brew install joflux\n'
+  printf 'brew install netspeedy/tap/joflux\n'
   printf '```\n\n'
 
   printf 'Python users can also install the wheel attached to this release.\n\n'
