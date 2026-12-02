@@ -20,8 +20,8 @@ what arrived, and archives the GitHub originals once you're happy with the resul
 Each of those steps is its own command, and each one writes its results as JSON in
 `migration_output/`. You can read exactly what happened, re-run a stage, and keep
 the files as the record of the move. joflux is a reworked public version of an
-older internal GitHub-to-Codeberg helper, and the default install needs nothing
-beyond the Python 3.11+ standard library.
+older internal GitHub-to-Codeberg helper. The default install needs nothing beyond
+the Python 3.11+ standard library.
 
 **Quick links:** [Install](#install) · [Try it](#try-it) · [Docs](https://netspeedy.github.io/joflux/) · [The five stages](https://netspeedy.github.io/joflux/stages/) · [CLI reference](https://netspeedy.github.io/joflux/reference/cli/) · [Releases](https://github.com/netspeedy/joflux/releases)
 
@@ -33,7 +33,7 @@ On macOS or Linux, Homebrew is the easiest route:
 brew install netspeedy/tap/joflux
 ```
 
-> On recent Homebrew, new third-party taps require explicit trust. If installation is refused, run `brew trust netspeedy/tap` once, then install again.
+> Recent Homebrew won't install from a third-party tap until you trust it. If the install is refused, run `brew trust netspeedy/tap` once and try again.
 
 Or install it from a checkout with pip:
 
@@ -110,8 +110,8 @@ missing repositories if any of them aren't on the target.
 `archive` is deliberately separate from the rest. It only archives repositories
 whose latest entry in `verification-report.json` is `verified`, and won't start
 without that report. It asks you to type `yes` before it changes anything, unless
-you pass `--yes`, archives the originals rather than deleting them, and skips any
-that are already archived. Each stage has its own page in the
+you pass `--yes`. It archives the originals rather than deleting them, and skips
+any that are already archived. Each stage has its own page in the
 [docs](https://netspeedy.github.io/joflux/stages/), covering what it does, what it
 writes and what to check before the next stage.
 
@@ -149,12 +149,12 @@ settings if you'll run `archive`. The Forgejo or Codeberg token needs to create
 repositories in the target organization, which must exist before you run
 `migrate`. Keep both in the environment as `JOFLUX_GITHUB_TOKEN` and
 `JOFLUX_FORGEJO_TOKEN` rather than in the file; for Codeberg,
-`JOFLUX_CODEBERG_TOKEN` works too. A token in the config file takes precedence
-when both are set. For GitHub Enterprise Server, set `github.api_url` to your
+`JOFLUX_CODEBERG_TOKEN` works too. If a token is in both places, the one in the
+config file wins. For GitHub Enterprise Server, set `github.api_url` to your
 server's API address.
 
 Flat keys from the older tool, such as `github_org`, `codeberg_url`,
-`codeberg_org` and `codeberg_token`, still work, so an earlier config can be moved
+`codeberg_org` and `codeberg_token`, still work, so you can move an old config
 across gradually. [Config keys](https://netspeedy.github.io/joflux/reference/configuration/)
 in the docs lists every key.
 
@@ -192,16 +192,11 @@ targets and how the site is published. If you add, rename or remove a CLI option
 update the CLI reference page in the same change: `tests/test_docs.py` fails until
 the page matches. [docs/release.md](docs/release.md) describes the release flow.
 
-The banner at the top of this page and the social cards are generated. Edit the
-copy, layout or timing in `scripts/readme/build_readme_hero.py` and run `make
-readme-hero`. That rebuilds `assets/joflux-readme-hero.svg`, the website's share
-card, mark and icons, and `assets/joflux-social-card.png`, which is the
-image for GitHub's social preview and is uploaded by hand in the repository
-settings. It runs the script with `uv`, which installs the pinned fontTools it
-subsets the fonts with, and renders the cards with headless Chrome or Chromium. The
-fonts come from assets.netspeedy.io, so the first run needs network access. If you
-change the headline's words, measure them again with `uv run
-scripts/readme/measure_headline.py`.
+The banner and the social card come from `scripts/readme/build_readme_hero.py`,
+and so do the website's share card, mark and icons. Edit that script and run
+`make readme-hero` to rebuild everything; you'll need `uv` and Chrome or Chromium.
+GitHub has no API for social previews, so `assets/joflux-social-card.png` is
+uploaded by hand in the repository settings.
 
 ## License
 
