@@ -188,15 +188,8 @@ make smoke
 `make fmt` formats with black and isort, and `make build` builds the package. The
 [docs site](https://netspeedy.github.io/joflux/) is built with Astro and Starlight
 from `website/`, and its [README](website/README.md) covers the `make website-*`
-targets and how the site is published. If you add, rename or remove a CLI option,
-update the CLI reference page in the same change: `tests/test_docs.py` fails until
-the page matches. [docs/release.md](docs/release.md) describes the release flow.
-
-The banner and the social card come from `scripts/readme/build_readme_hero.py`,
-and so do the website's share card, mark and icons. Edit that script and run
-`make readme-hero` to rebuild everything; you'll need `uv` and Chrome or Chromium.
-GitHub has no API for social previews, so `assets/joflux-social-card.png` is
-uploaded by hand in the repository settings.
+targets. If you add, rename or remove a CLI option, update the CLI reference page
+in the same change: `tests/test_docs.py` fails until the page matches.
 
 ## License
 

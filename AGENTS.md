@@ -23,10 +23,13 @@
   `tests/test_docs.py` fails when an option is added or removed without
   updating `website/src/content/docs/reference/cli.mdx`.
 - The mark, the README banner, the social cards and the site's icons all come
-  from `scripts/readme/build_readme_hero.py` via `make readme-hero`. Change the
-  generator, not the generated files. If you change the headline's words,
-  measure them again with `uv run scripts/readme/measure_headline.py` and update
-  `ADVANCE` in the generator.
+  from `scripts/readme/build_readme_hero.py` via `make readme-hero`, which needs
+  `uv` and Chrome or Chromium. Change the generator, not the generated files. If
+  you change the headline's words, measure them again with
+  `uv run scripts/readme/measure_headline.py` and update `ADVANCE` in the
+  generator. GitHub has no API for social previews, so
+  `assets/joflux-social-card.png` is uploaded by hand in the repository
+  settings.
 - Each sidebar group has its own colour and icon, and each header tab owns
   some of the groups and shows only those in its sidebar. Both are in
   `website/src/lib/sections.ts`, matched to the sidebar in
