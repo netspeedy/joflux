@@ -15,8 +15,8 @@
   is the joflux documentation, built with Astro and Starlight; the pages are
   Markdown and MDX in `website/src/content/docs`.
 - User-facing documentation lives in the site, not in `docs/`. The files in
-  `docs/` other than `release.md` are pointers kept so old links still land
-  somewhere; don't add guides there.
+  `docs/` are pointers kept so old links still land somewhere; don't add
+  guides there.
 - When CLI behaviour, options, defaults, config keys, output files or exit codes
   change, update the matching site pages in the same change, and the README
   where it covers the same thing. `test_cli_reference_covers_every_flag` in
@@ -83,7 +83,10 @@
   ```
 - Build the docs site, then validate the built output (pages, search index,
   icons, share card and every internal link). The check reads `website/dist`,
-  so it always runs after the build:
+  so it always runs after the build. The build always runs
+  `astro build --force`: Astro doesn't notice edits to the Markdown plugins in
+  `website/src/lib`, so a cached build could keep pages rendered by the old
+  code:
   ```bash
   make website-install
   make website-build
@@ -95,15 +98,16 @@
   ```bash
   make website-test
   ```
-- Screenshot the built site in both themes at desktop and phone widths:
+- Screenshot the built site in both themes at desktop and phone widths, into
+  `website/.captures/`:
   ```bash
   make website-capture
   ```
 - Serve the site with live reload while editing pages with `make website-dev`.
   When Astro detects an agent it starts the server in the background and returns,
   so stop it afterwards with `cd website && npx astro dev stop`.
-  `website/README.md` summarises the folder, its targets and how it's published;
-  keep it in step when any of those change.
+  `website/README.md` covers the folder and its targets for contributors; keep
+  it in step when they change, and keep publishing steps out of it.
 
 ## Python Style & Quality Rules
 
@@ -127,15 +131,63 @@
   release or publish credentials.
 - `archive` changes the GitHub originals. Keep its confirmation prompt, and
   never make it run as part of another stage.
-- `feat:`, `fix:`, `perf:`, `revert:`, `deps:`, `build:`, `packaging:` and
-  `release:` commits cut releases (`scripts/release/next-release.sh` decides);
-  `docs:`, `ci:`, `chore:` and `test:` don't. Every release-bearing push
-  to `main` cuts a release candidate. Updates from Dependabot, Renovate and
-  this repository's workflows are then promoted to stable on their own; a
+- Releases are tagged `vMAJOR.MINOR.PATCH`, and
+  `scripts/release/next-release.sh` picks the next one from the commit
+  subjects since the last tag: `feat:` is a minor, `!` or `BREAKING CHANGE:` a
+  major, and `fix:`, `perf:`, `revert:`, `deps:`, `build:`, `packaging:` and
+  `release:` a patch. `docs:`, `ci:`, `chore:` and `test:` don't cut a release.
+- Every release-bearing push to `main` cuts a release candidate: once Build
+  and Validate passes, `Automated Release Candidate` tags an `-rc` and waits
+  for its Release Assets run. Updates from Dependabot, Renovate and this
+  repository's workflows are then promoted to stable on their own, from the
+  same commit; `scripts/release/automated-only.sh` makes that call. A
   release-bearing change a person merged waits at the candidate until someone
   runs `Promote Release Candidate`. While that's waiting, every validated push
   to `main` tags the next candidate, docs-only pushes included. That's
-  expected. `docs/release.md` describes the release flow.
+  expected.
+- Tags are pushed with the `RELEASE_AUTOMATION_TOKEN` secret, because a tag
+  pushed with `GITHUB_TOKEN` starts no publish workflows. Without it,
+  `Automated Release Candidate` skips tagging, `Promote Release Candidate`
+  fails, and `Publish Homebrew Formula` can't push to the tap.
+- `Release Assets` builds the wheel and source distribution on every tag and
+  attaches them to the GitHub release with `SHA256SUMS`. On stable tags only,
+  `Publish Homebrew Formula` updates `Formula/joflux.rb` in
+  `netspeedy/homebrew-tap`.
+- Dependabot titles pip updates `deps:`, because they change what ships, and
+  the website's daily npm updates `chore:`, so a site dependency bump doesn't
+  cut a release. Actions updates are `ci:`.
+- `Deploy Pages Site` runs on every push to `main`, when a release is
+  published, after each successful Release Assets run, and by hand. It passes
+  the latest release to the build in `SITE_METADATA_FILE`, so the pages name
+  it and link to its notes, and publishes the same JSON as
+  `website-metadata.json`; local and pull request builds fall back to the
+  newest local tag. It unpacks the archived lines into the build, runs
+  `make website-check` over the result and deploys it.
+- CI builds the site with the newest Node 22 release (`check-latest` in
+  setup-node), since a runner's cached Node can be older than the `engines`
+  minimum in `website/package.json`.
+- When the first release of a new line ships, such as `v0.2.0`, Release
+  Assets builds the outgoing line's docs from the commit
+  `scripts/release/docs-archive-commit.sh` prints, with `SITE_ARCHIVE` set to
+  that line, and attaches them to the line's last release as
+  `joflux-docs-<line>.tar.gz`. The Pages workflow publishes every such archive
+  under `/joflux/<line>/` and lists them in the root's `versions.json`, which
+  archived lines read when they load, so their version menus include later
+  lines. v0.1 is the first line that gets one; a line whose docs predate
+  versioned docs is skipped. A failed archive doesn't fail the release: the
+  job warns and the line stays unpublished.
+- To rebuild a lost or failed docs archive by hand, build the commit the
+  script prints with the line set, upload it to the line's last release, then
+  run `Deploy Pages Site`. The docs-archive job in
+  `.github/workflows/release-assets.yml` shows how to write the
+  `SITE_METADATA_FILE` the pages read their release from:
+  ```bash
+  git checkout "$(bash scripts/release/docs-archive-commit.sh v0.1.4 v0.2.0)"
+  SITE_ARCHIVE=v0.1 make website-build
+  SITE_ARCHIVE=v0.1 make website-check
+  tar -C website/dist -czf joflux-docs-v0.1.tar.gz .
+  gh release upload v0.1.4 joflux-docs-v0.1.tar.gz --clobber
+  ```
 
 ## Testing Expectations
 
