@@ -17,7 +17,7 @@ export const links = {
   repo: "https://github.com/netspeedy/joflux",
   releases: "https://github.com/netspeedy/joflux/releases",
   issues: "https://github.com/netspeedy/joflux/issues",
-  homebrew: "https://github.com/netspeedy/homebrew-joflux",
+  homebrew: "https://github.com/netspeedy/homebrew-tap",
   example: "https://github.com/netspeedy/joflux/blob/main/joflux.toml.example",
   siteUrl: "https://netspeedy.github.io/joflux/",
 };

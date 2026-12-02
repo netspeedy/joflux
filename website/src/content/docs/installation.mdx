@@ -11,13 +11,12 @@ library, because TOML and JSON configs are read with modules Python already ship
 The easiest route on macOS and Linux:
 
 ```bash
-brew tap netspeedy/joflux
-brew install joflux
+brew install netspeedy/tap/joflux
 ```
 
 :::note
-Recent Homebrew may refuse a new third-party tap until you trust it. If the install is refused,
-run `brew trust netspeedy/joflux` once, then `brew install joflux` again.
+On recent Homebrew, new third-party taps require explicit trust. If installation is refused, run
+`brew trust netspeedy/tap` once, then install again.
 :::
 
 The formula installs joflux on Homebrew's own Python, without any optional extras.

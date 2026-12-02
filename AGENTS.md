@@ -24,8 +24,7 @@
   updating `website/src/content/docs/reference/cli.mdx`.
 - The mark, the README banner, the social cards and the site's icons all come
   from `scripts/readme/build_readme_hero.py` via `make readme-hero`. Change the
-  generator, not the generated files. The tap, `netspeedy/homebrew-joflux`,
-  carries a copy of the generator, so change both.
+  generator, not the generated files.
 - Each sidebar group has its own colour and icon, and each header tab owns
   some of the groups and shows only those in its sidebar. Both are in
   `website/src/lib/sections.ts`, matched to the sidebar in
