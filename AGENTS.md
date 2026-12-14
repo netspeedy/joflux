@@ -82,8 +82,9 @@
   yamllint .github/workflows .github/dependabot.yml .github/release-drafter.yml .yamllint
   ```
 - Build the docs site, then validate the built output (pages, search index,
-  icons, share card and every internal link). The check reads `website/dist`,
-  so it always runs after the build. The build always runs
+  icons, share card, every internal link and whether the svgo override in
+  `website/package.json` is still needed). The check reads `website/dist`, so
+  it always runs after the build. The build always runs
   `astro build --force`: Astro doesn't notice edits to the Markdown plugins in
   `website/src/lib`, so a cached build could keep pages rendered by the old
   code:
@@ -92,6 +93,11 @@
   make website-build
   make website-check
   ```
+- When `make website-check` says the svgo override can go or holds svgo back,
+  remove or update it in the same pull request as the svgo bump, usually
+  Dependabot's, with a freshly written `website/package-lock.json`. Never
+  remove it on its own while svgo still wants the old css-what major, which
+  would bring the unpatched css-what back.
 - Drive the site in headless Chrome: the theme controls, the header and its
   tabs, the version menu and an archived line. It builds its own latest and
   archived copies under `website/.test/`, so it needs no release metadata:
