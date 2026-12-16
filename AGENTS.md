@@ -152,7 +152,8 @@
   to `main` tags the next candidate, docs-only pushes included. That's
   expected.
 - Tags are pushed with the `RELEASE_AUTOMATION_TOKEN` secret, because a tag
-  pushed with `GITHUB_TOKEN` starts no publish workflows. Without it,
+  pushed with `GITHUB_TOKEN` starts no publish workflows. The `release`
+  Environment holds it, and only `main` and `v*` tags can use it. Without it,
   `Automated Release Candidate` skips tagging, `Promote Release Candidate`
   fails, and `Publish Homebrew Formula` can't push to the tap.
 - `Release Assets` builds the wheel and source distribution on every tag and
