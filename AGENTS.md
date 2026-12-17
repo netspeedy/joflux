@@ -148,7 +148,17 @@
   repository's workflows are then promoted to stable on their own, from the
   same commit; `scripts/release/automated-only.sh` makes that call. A
   release-bearing change a person merged waits at the candidate until someone
-  runs `Promote Release Candidate`. While that's waiting, every validated push
+  runs `Promote Release Candidate`.
+- A commit is a bot's only when GitHub signed it as well as named it: its
+  author email is one `automated-only.sh` lists, GitHub's commits API reports
+  it verified, and GitHub's `web-flow` committed it, as on a squash merge. A
+  bot's email typed into a pushed commit proves nothing. The script asks
+  GitHub through `gh`, so its step needs `GH_TOKEN`, and a commit it gets no
+  answer about counts as a person's. It's byte-identical to the copies in the
+  other netspeedy release repositories; change them together.
+- Pull requests are squash-merged only: merge commits and rebase merges are
+  off in the repository settings, because they keep each commit's own author
+  and would let a commit naming Dependabot reach `main`. While that's waiting, every validated push
   to `main` tags the next candidate, docs-only pushes included. That's
   expected.
 - Tags are pushed with the `RELEASE_AUTOMATION_TOKEN` secret, because a tag
