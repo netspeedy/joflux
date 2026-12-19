@@ -27,7 +27,6 @@ jobs:
     if: |
       (
         github.event_name == 'workflow_run' &&
-        github.event.workflow_run.conclusion == 'success' &&
         (
           github.event.workflow_run.event == 'pull_request' ||
           github.event.workflow_run.event == 'workflow_dispatch'
@@ -136,6 +135,7 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           CANDIDATE_PRS: ${{ steps.candidates.outputs.prs }}
           TRIGGERING_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TRIGGERING_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
 
@@ -369,7 +369,19 @@ jobs:
             if [ "${{ github.event_name }}" = "workflow_run" ]; then
               if [ "${TRIGGERING_HEAD_SHA:-}" != "${head_sha}" ]; then
                 skipped=$((skipped + 1))
-                summary_row "${link}" skipped "The successful workflow run was for an older PR head revision."
+                summary_row "${link}" skipped "The workflow run was for an older PR head revision."
+                continue
+              fi
+              # A sweep started by a run that didn't pass only reports; it never merges.
+              if [ "${TRIGGERING_CONCLUSION}" != success ]; then
+                failure="$(failed_run "Build and Validate" "${head_sha}")"
+                if [ -n "${failure}" ]; then
+                  failed=$((failed + 1))
+                  summary_row "${link}" failed "Build and Validate ${failure% *} on its current head ${head_sha:0:7}, so it isn't merged: ${failure##* }"
+                  continue
+                fi
+                skipped=$((skipped + 1))
+                summary_row "${link}" skipped "Build and Validate didn't pass for the current PR head revision, but another run passed or is still going."
                 continue
               fi
               validation_detail=' Build and Validate succeeded for the current PR head revision via the triggering workflow run.'
