@@ -173,6 +173,17 @@
 - Dependabot titles pip updates `deps:`, because they change what ships, and
   the website's daily npm updates `chore:`, so a site dependency bump doesn't
   cut a release. Actions updates are `ci:`.
+- Automation Auto Merge merges green Dependabot and workflow pull requests
+  after Build and Validate, and sweeps for leftovers every Sunday at 02:00 UTC.
+  That weekly run, or a dispatch, then merges `main` into any Dependabot pull
+  request that has fallen behind (`scripts/release/refresh-stale.sh` and
+  `refresh-from-main.sh`, byte-identical to cctx's and access's copies), so
+  one that failed against an older `main` runs its checks again; Dependabot
+  itself only rebases on a conflict. The merge is made through GitHub's API
+  with `AUTOMATION_AUTOMERGE_TOKEN`, so GitHub signs it as netspeedybot's and
+  its push starts Build and Validate, and it's marked `[dependabot skip]` so
+  Dependabot keeps managing the branch. It runs after the merge job, never
+  alongside it.
 - `Deploy Pages Site` runs on every push to `main`, when a release is
   published, after each successful Release Assets run, and by hand. It passes
   the latest release to the build in `SITE_METADATA_FILE`, so the pages name
