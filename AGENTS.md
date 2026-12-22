@@ -165,11 +165,16 @@
   pushed with `GITHUB_TOKEN` starts no publish workflows. The `release`
   Environment holds it, and only `main` and `v*` tags can use it. Without it,
   `Automated Release Candidate` skips tagging, `Promote Release Candidate`
-  fails, and `Publish Homebrew Formula` can't push to the tap.
+  fails, and `Publish Homebrew Formula` can't commit to the tap.
 - `Release Assets` builds the wheel and source distribution on every tag and
   attaches them to the GitHub release with `SHA256SUMS`. On stable tags only,
   `Publish Homebrew Formula` updates `Formula/joflux.rb` in
-  `netspeedy/homebrew-tap`.
+  `netspeedy/homebrew-tap`. It never `git push`es: it commits in its clone of
+  the tap and recreates that commit through GitHub's `createCommitOnBranch`
+  with `scripts/release/github-commit.sh`, taken from the workflow's own
+  commit, so GitHub signs it as netspeedybot's. The script is byte-identical
+  to the copies in the other netspeedy release repositories; change them
+  together.
 - Dependabot titles pip updates `deps:`, because they change what ships, and
   the website's daily npm updates `chore:`, so a site dependency bump doesn't
   cut a release. Actions updates are `ci:`.
