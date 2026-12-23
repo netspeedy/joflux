@@ -161,18 +161,19 @@
   and would let a commit naming Dependabot reach `main`. While that's waiting, every validated push
   to `main` tags the next candidate, docs-only pushes included. That's
   expected.
-- Tags are pushed with the `RELEASE_AUTOMATION_TOKEN` secret, because a tag
+- Tags are pushed with a token each job mints from the netspeedy GitHub App's
+  key, `NETSPEEDY_APP_PRIVATE_KEY`, in the step before it's used, because a tag
   pushed with `GITHUB_TOKEN` starts no publish workflows. The `release`
-  Environment holds it, and only `main` and `v*` tags can use it. Without it,
-  `Automated Release Candidate` skips tagging, `Promote Release Candidate`
-  fails, and `Publish Homebrew Formula` can't commit to the tap.
+  Environment holds the key, and only `main` and `v*` tags can use it. Without
+  it, `Automated Release Candidate` skips tagging, and `Promote Release
+  Candidate`, `Publish Homebrew Formula` and the merge sweep fail.
 - `Release Assets` builds the wheel and source distribution on every tag and
   attaches them to the GitHub release with `SHA256SUMS`. On stable tags only,
   `Publish Homebrew Formula` updates `Formula/joflux.rb` in
   `netspeedy/homebrew-tap`. It never `git push`es: it commits in its clone of
   the tap and recreates that commit through GitHub's `createCommitOnBranch`
   with `scripts/release/github-commit.sh`, taken from the workflow's own
-  commit, so GitHub signs it as netspeedybot's. The script is byte-identical
+  commit, so GitHub signs it as netspeedy[bot]'s. The script is byte-identical
   to the copies in the other netspeedy release repositories; change them
   together.
 - Dependabot titles pip updates `deps:`, because they change what ships, and
@@ -185,7 +186,7 @@
   `refresh-from-main.sh`, byte-identical to cctx's and access's copies), so
   one that failed against an older `main` runs its checks again; Dependabot
   itself only rebases on a conflict. The merge is made through GitHub's API
-  with `AUTOMATION_AUTOMERGE_TOKEN`, so GitHub signs it as netspeedybot's and
+  with the App's token, so GitHub signs it as netspeedy[bot]'s and
   its push starts Build and Validate, and it's marked `[dependabot skip]` so
   Dependabot keeps managing the branch. It runs after the merge job, never
   alongside it.
