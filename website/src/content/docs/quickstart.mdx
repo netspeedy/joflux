@@ -64,10 +64,10 @@ joflux --config joflux.toml export
 It lists the organization and saves the inventory:
 
 ```text title="Output"
-02:39:52 - INFO - Fetching repositories from GitHub org: my-github-org
-02:39:52 - INFO - Found 14 repositories
-02:39:52 - INFO - Inventory saved: migration_output/repos-inventory.json
-02:39:52 - INFO - Exported 14 repositories (3 private, 1 forks, 1 archived)
+2026-12-24T14:18:47Z INFO  export     Run started | version=0.1.10 build=0.1.10 config=joflux.toml
+2026-12-24T14:18:47Z INFO  github     Repositories listed | org=my-github-org repositories=14
+2026-12-24T14:18:47Z INFO  export     Inventory saved | file=migration_output/repos-inventory.json
+2026-12-24T14:18:47Z INFO  export     Run finished | result=success repositories=14 private=3 forks=1 archived=1 duration=0s
 ```
 
 Read `migration_output/repos-inventory.json` before going any further, because it's the list every

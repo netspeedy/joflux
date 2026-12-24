@@ -51,15 +51,15 @@ read or written, or a state file that isn't the JSON array it should be.
 ## 2
 
 joflux exits 2 before doing any work when the config is wrong or a state file it needs is missing.
-A config problem prints `config error:` and the reason to standard error: the file doesn't exist,
+A config problem is logged as a `Config unusable` error with the reason: the file doesn't exist,
 doesn't parse, or is missing a required key or has an invalid value. A missing state file is
-logged instead, as when `migrate`, `verify` or `archive` runs before `export` and stops with
-`inventory not found; run export first`, or when `archive` runs before `verify` and stops with
-`verification report not found; run verify first`.
+logged as `State file missing`, as when `migrate`, `verify` or `archive` runs before `export` and
+stops with `inventory not found; run export first`, or when `archive` runs before `verify` and
+stops with `verification report not found; run verify first`.
 
 An unknown command or flag also exits 2, with usage.
 
 ## 130
 
-Ctrl-C stops the stage, logs `Interrupted by user` and exits 130. Whatever the stage already wrote
+Ctrl-C stops the stage, logs `Stopped` and exits 130. Whatever the stage already wrote
 stays in the output directory, so an interrupted `monitor` can simply be run again.

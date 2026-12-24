@@ -41,15 +41,16 @@ The size is the one the target reports. The counts are of what Forgejo imported,
 `metadata = false` in the config they're all zero. If the repository can't be read, or one of the
 counts fails, it's recorded as `missing` along with the error.
 
-Each check is logged in the shape `[<n>/<total>] Verifying <repo>`, and the summary at the end has
-the shape `Verification complete: <verified> verified, <missing> missing`.
+Each check is logged as `Verifying | repo=<repo> index=<n> total=<total>`, and the run ends with
+`Run finished | result=... verified=<n> missing=<n>`.
 
 ## What it writes
 
 Each repository appends an entry to `verification-report.json`, so the file keeps every run's
 results. [Output files](/joflux/reference/output-files/) has the fields.
 
-If anything is missing, `verify` logs `Missing repositories:` with their names and exits 1.
+If anything is missing, `verify` logs `Repositories missing` as an error, with their count and
+names, and exits 1.
 
 ## Before you archive
 

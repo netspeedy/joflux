@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .http import request_json
+from .logging import event
 
 
 def web_location(api_url: str, org: str) -> str:
@@ -45,7 +46,6 @@ class GitHubClient:
         repositories: list[dict[str, Any]] = []
         page = 1
         per_page = 100
-        self.logger.info("Fetching repositories from GitHub org: %s", self.org)
 
         while True:
             batch = request_json(
@@ -59,7 +59,7 @@ class GitHubClient:
             repositories.extend(batch)
             page += 1
 
-        self.logger.info("Found %d repositories", len(repositories))
+        self.logger.info(event("Repositories listed", org=self.org, repositories=len(repositories)))
         return repositories
 
     def archive_repository(self, repo_name: str) -> bool:

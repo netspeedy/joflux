@@ -18,7 +18,7 @@ joflux --config joflux.toml monitor
 `monitor` reads `migration-log.json` and, if it exists, `migration-status.json`. It checks a
 repository when its latest migration entry is `initiated` and nothing since has recorded it as
 `completed` or `error`, so repositories that `migrate` logged as `completed` or `failed` are
-skipped. If nothing is pending, it logs `No unconfirmed migrations to check` and exits 0, which is
+skipped. If nothing is pending, it logs `No migrations to check` and exits 0, which is
 the usual outcome when Forgejo answered every request.
 
 It's safe to stop with Ctrl-C and run again later: the next run picks up the repositories that are
@@ -34,8 +34,8 @@ every pending repository:
 
 - If the target doesn't have it yet, or has it without any git data, it's still in progress and
   stays pending.
-- Once its git data is there, it's recorded as `unconfirmed`, with a warning to check it in the
-  Forgejo web UI, and `monitor` stops checking it for this run.
+- Once its git data is there, it's recorded as `unconfirmed`, with an `Import unconfirmed` warning
+  to check it in the Forgejo web UI, and `monitor` stops checking it for this run.
 - If the request times out, the connection drops or the answer is cut off, it stays pending for
   the next pass, because that says nothing about the import.
 - Any other error from the target records it as `error`.
@@ -61,12 +61,11 @@ joflux --config joflux.toml monitor --interval 10
 
 It stops when nothing is left pending, or when `max_wait_time` has passed since it started with
 repositories still outstanding. That defaults to 3600 seconds, an hour, and is checked once per
-pass. A run that gives up logs `Max wait time reached with <n> repositories still pending`. A
+pass. A run that gives up warns `Wait limit reached` with the number still pending. A
 repository whose GitHub original has no commits never shows any git data, so if its import went
 unanswered it stays pending until then.
 
-The summary at the end has the shape
-`Monitor complete: <unconfirmed> unconfirmed, <failed> failed, <pending> pending`.
+The run ends with `Run finished | result=... unconfirmed=<n> failed=<n> pending=<n>`.
 
 ## What it writes
 

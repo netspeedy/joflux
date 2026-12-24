@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-import sys
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -15,7 +15,7 @@ from .config import AppConfig, ConfigError, load_config
 from .forgejo import ForgejoClient
 from .github import GitHubClient, web_location
 from .http import APIError
-from .logging import configure_logging
+from .logging import event, log_finished, setup_logging
 from .state import MigrationState
 
 LOGGER = logging.getLogger("joflux")
@@ -74,30 +74,51 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    setup_logging(args.command, args.log_level or "INFO")
     try:
         config = load_config(args.config)
-        log_level = args.log_level or config.log_level
-        configure_logging(log_level)
-        handler: Callable[[argparse.Namespace, AppConfig], int] = args.handler
-        return handler(args, config)
     except ConfigError as exc:
-        print(f"config error: {exc}", file=sys.stderr)
+        LOGGER.error(event("Config unusable", file=args.config, error=exc))
         return 2
+    LOGGER.setLevel(args.log_level or config.log_level.upper())
+
+    version = package_version()
+    release = re.match(r"\d+(?:\.\d+)*", version)
+    LOGGER.info(
+        event(
+            "Run started",
+            version=release.group() if release else version,
+            build=version,
+            config=args.config,
+        )
+    )
+    started = time.monotonic()
+    handler: Callable[[argparse.Namespace, AppConfig], int] = args.handler
+    try:
+        return handler(args, config)
     except FileNotFoundError as exc:
-        LOGGER.error("%s", exc)
-        return 2
-    except (APIError, OSError, ValueError) as exc:
-        LOGGER.error("%s", exc)
-        return 1
+        LOGGER.error(event("State file missing", error=exc))
+        code = 2
+    except APIError as exc:
+        LOGGER.error(event("Request failed", status_code=exc.status, error=exc))
+        code = 1
+    except (OSError, ValueError) as exc:
+        LOGGER.error(event("Stage failed", error=exc))
+        code = 1
     except KeyboardInterrupt:
-        LOGGER.warning("Interrupted by user")
-        return 130
+        LOGGER.warning(event("Stopped", signal="SIGINT"))
+        code = 130
+    log_finished("Run finished", started, {"result": "stopped" if code == 130 else "failed"})
+    return code
 
 
 def cmd_export(args: argparse.Namespace, config: AppConfig) -> int:
     """Export repositories from GitHub."""
+    started = time.monotonic()
     state = MigrationState(config.output_dir)
-    github = GitHubClient(config.github_org, config.github_token, config.github_api_url, LOGGER)
+    github = GitHubClient(
+        config.github_org, config.github_token, config.github_api_url, LOGGER.getChild("github")
+    )
     repositories = github.list_repositories()
 
     if args.exclude_forks:
@@ -106,32 +127,34 @@ def cmd_export(args: argparse.Namespace, config: AppConfig) -> int:
         repositories = [repo for repo in repositories if not repo.get("archived")]
 
     state.save_inventory(repositories)
-
-    private_count = sum(1 for repo in repositories if repo.get("private"))
-    fork_count = sum(1 for repo in repositories if repo.get("fork"))
-    archived_count = sum(1 for repo in repositories if repo.get("archived"))
-    LOGGER.info("Inventory saved: %s", state.inventory_file)
-    LOGGER.info(
-        "Exported %d repositories (%d private, %d forks, %d archived)",
-        len(repositories),
-        private_count,
-        fork_count,
-        archived_count,
+    LOGGER.info(event("Inventory saved", file=state.inventory_file))
+    log_finished(
+        "Run finished",
+        started,
+        {
+            "result": "success",
+            "repositories": len(repositories),
+            "private": sum(1 for repo in repositories if repo.get("private")),
+            "forks": sum(1 for repo in repositories if repo.get("fork")),
+            "archived": sum(1 for repo in repositories if repo.get("archived")),
+        },
     )
     return 0
 
 
 def cmd_migrate(_args: argparse.Namespace, config: AppConfig) -> int:
     """Start migrations into the target Forgejo instance."""
+    started = time.monotonic()
     state = MigrationState(config.output_dir)
     repositories = state.load_inventory()
-    forgejo = ForgejoClient(config.forgejo_url, config.forgejo_token, LOGGER)
+    forgejo = ForgejoClient(config.forgejo_url, config.forgejo_token, LOGGER.getChild("forgejo"))
 
     org_id = forgejo.organization_id(config.forgejo_org)
     if org_id is None:
+        log_finished("Run finished", started, {"result": "failed"})
         return 1
 
-    LOGGER.info("Target organization id: %s", org_id)
+    LOGGER.info(event("Target organization found", org=config.forgejo_org, id=org_id))
     latest = _latest_migration_statuses(state)
     completed = 0
     unconfirmed = 0
@@ -142,10 +165,13 @@ def cmd_migrate(_args: argparse.Namespace, config: AppConfig) -> int:
         repo_name = str(repo["name"])
         if latest.get(repo_name) == "completed":
             LOGGER.info(
-                "[%d/%d] Skipping %s: its migration already completed",
-                index,
-                len(repositories),
-                repo_name,
+                event(
+                    "Repository skipped",
+                    repo=repo_name,
+                    index=index,
+                    total=len(repositories),
+                    reason="already migrated",
+                )
             )
             skipped += 1
             continue
@@ -156,7 +182,7 @@ def cmd_migrate(_args: argparse.Namespace, config: AppConfig) -> int:
         )
         description = str(repo.get("description") or "Migrated from GitHub by joflux")
 
-        LOGGER.info("[%d/%d] Migrating %s", index, len(repositories), repo_name)
+        LOGGER.info(event("Migrating", repo=repo_name, index=index, total=len(repositories)))
         result = forgejo.migrate_repository(
             clone_url=clone_url,
             repo_name=repo_name,
@@ -176,9 +202,12 @@ def cmd_migrate(_args: argparse.Namespace, config: AppConfig) -> int:
             # The name is taken by the earlier, unconfirmed import. Logging that as failed would
             # supersede it and stop monitor checking it, so leave its entry as it is.
             LOGGER.warning(
-                "%s is still on the target from its unconfirmed import, so it's left for monitor; "
-                "if that import failed, delete the repository on the target and run migrate again",
-                repo_name,
+                event(
+                    "Repository left for monitor",
+                    repo=repo_name,
+                    reason="its unconfirmed import holds the name",
+                    hint="if that import failed, delete it on the target and run migrate again",
+                )
             )
             unconfirmed += 1
             time.sleep(1)
@@ -188,49 +217,60 @@ def cmd_migrate(_args: argparse.Namespace, config: AppConfig) -> int:
         if result.status == "completed":
             completed += 1
         elif result.status == "initiated":
-            LOGGER.warning("%s may still be importing; run monitor to check it", repo_name)
+            LOGGER.warning(
+                event("Migration unconfirmed", repo=repo_name, hint="run monitor to check it")
+            )
             unconfirmed += 1
         else:
             failed += 1
         time.sleep(1)
 
-    LOGGER.info(
-        "Migrations finished: %d completed, %d unconfirmed, %d failed, %d skipped",
-        completed,
-        unconfirmed,
-        failed,
-        skipped,
+    log_finished(
+        "Run finished",
+        started,
+        {
+            "result": "success" if failed == 0 else "failed",
+            "completed": completed,
+            "unconfirmed": unconfirmed,
+            "failed": failed,
+            "skipped": skipped,
+        },
     )
     return 0 if failed == 0 else 1
 
 
 def cmd_monitor(args: argparse.Namespace, config: AppConfig) -> int:
     """Monitor repositories whose migration has been started."""
+    started = time.monotonic()
     state = MigrationState(config.output_dir)
     migration_events = state.load_json(state.migration_log)
     status_events = state.load_json(state.status_file) if state.status_file.exists() else []
     pending = _pending_migration_repos(migration_events, status_events)
     if not pending:
-        LOGGER.info("No unconfirmed migrations to check")
+        LOGGER.info(event("No migrations to check"))
+        log_finished("Run finished", started, {"result": "success", "pending": 0})
         return 0
 
     interval = args.interval or config.poll_interval
-    forgejo = ForgejoClient(config.forgejo_url, config.forgejo_token, LOGGER)
+    forgejo = ForgejoClient(config.forgejo_url, config.forgejo_token, LOGGER.getChild("forgejo"))
     started_at = time.time()
     unconfirmed = 0
     failed = 0
 
     while pending:
         elapsed = int(time.time() - started_at)
-        LOGGER.info("Checking %d pending migrations", len(pending))
+        LOGGER.info(event("Checking migrations", pending=len(pending)))
 
         for repo_name in list(pending):
             status = forgejo.repository_status(config.forgejo_org, repo_name)
             if status == "unconfirmed":
                 LOGGER.warning(
-                    "%s has its git data on the target, but Forgejo's API can't say whether "
-                    "the rest of the import finished; check it in the Forgejo web UI",
-                    repo_name,
+                    event(
+                        "Import unconfirmed",
+                        repo=repo_name,
+                        reason="git data present, but Forgejo's API doesn't say if the rest is",
+                        hint="check it in the Forgejo web UI",
+                    )
                 )
                 state.log_status(
                     repo_name,
@@ -240,39 +280,51 @@ def cmd_monitor(args: argparse.Namespace, config: AppConfig) -> int:
                 pending.remove(repo_name)
                 unconfirmed += 1
             elif status == "error":
-                LOGGER.error("%s returned an error", repo_name)
+                LOGGER.error(event("Import failed", repo=repo_name))
                 state.log_status(repo_name, "error")
                 pending.remove(repo_name)
                 failed += 1
             else:
-                LOGGER.info("%s still in progress", repo_name)
+                LOGGER.info(event("Import in progress", repo=repo_name))
 
         if pending and elapsed >= config.max_wait_time:
-            LOGGER.warning("Max wait time reached with %d repositories still pending", len(pending))
+            LOGGER.warning(
+                event(
+                    "Wait limit reached",
+                    pending=len(pending),
+                    max_wait_time=f"{config.max_wait_time}s",
+                )
+            )
             break
         if pending:
             time.sleep(interval)
 
-    LOGGER.info(
-        "Monitor complete: %d unconfirmed, %d failed, %d pending",
-        unconfirmed,
-        failed,
-        len(pending),
+    clean = failed == 0 and unconfirmed == 0 and not pending
+    log_finished(
+        "Run finished",
+        started,
+        {
+            "result": "success" if clean else "failed",
+            "unconfirmed": unconfirmed,
+            "failed": failed,
+            "pending": len(pending),
+        },
     )
-    return 0 if failed == 0 and unconfirmed == 0 and not pending else 1
+    return 0 if clean else 1
 
 
 def cmd_verify(_args: argparse.Namespace, config: AppConfig) -> int:
     """Verify migrated repository metadata counts."""
+    started = time.monotonic()
     state = MigrationState(config.output_dir)
     repositories = state.load_inventory()
-    forgejo = ForgejoClient(config.forgejo_url, config.forgejo_token, LOGGER)
+    forgejo = ForgejoClient(config.forgejo_url, config.forgejo_token, LOGGER.getChild("forgejo"))
 
     verified = 0
     missing: list[str] = []
     for index, repo in enumerate(repositories, 1):
         repo_name = str(repo["name"])
-        LOGGER.info("[%d/%d] Verifying %s", index, len(repositories), repo_name)
+        LOGGER.info(event("Verifying", repo=repo_name, index=index, total=len(repositories)))
         metadata = forgejo.repository_metadata(config.forgejo_org, repo_name)
         if metadata.get("status") == "verified":
             details = _verification_details(metadata)
@@ -282,15 +334,23 @@ def cmd_verify(_args: argparse.Namespace, config: AppConfig) -> int:
             state.log_verification(repo_name, "missing", str(metadata.get("error", "not found")))
             missing.append(repo_name)
 
-    LOGGER.info("Verification complete: %d verified, %d missing", verified, len(missing))
     if missing:
-        LOGGER.error("Missing repositories: %s", ", ".join(missing))
-        return 1
-    return 0
+        LOGGER.error(event("Repositories missing", count=len(missing), repos=",".join(missing)))
+    log_finished(
+        "Run finished",
+        started,
+        {
+            "result": "failed" if missing else "success",
+            "verified": verified,
+            "missing": len(missing),
+        },
+    )
+    return 1 if missing else 0
 
 
 def cmd_archive(args: argparse.Namespace, config: AppConfig) -> int:
     """Archive the GitHub originals that verify recorded as verified."""
+    started = time.monotonic()
     state = MigrationState(config.output_dir)
     repositories = state.load_inventory()
     if not state.verify_file.exists():
@@ -305,11 +365,13 @@ def cmd_archive(args: argparse.Namespace, config: AppConfig) -> int:
         repo_name = str(repo["name"])
         if repo.get("archived") is True:
             LOGGER.info(
-                "Skipping %s: it was already archived on GitHub when it was exported", repo_name
+                event("Repository skipped", repo=repo_name, reason="archived before export")
             )
             already_archived += 1
         elif archived_before.get(repo_name) == "success":
-            LOGGER.info("Skipping %s: an earlier archive run archived it", repo_name)
+            LOGGER.info(
+                event("Repository skipped", repo=repo_name, reason="archived by an earlier run")
+            )
             already_archived += 1
         elif verification.get(repo_name) == "verified":
             to_archive.append(repo_name)
@@ -318,26 +380,30 @@ def cmd_archive(args: argparse.Namespace, config: AppConfig) -> int:
 
     if not_verified:
         LOGGER.warning(
-            "Not archiving %d repositories that verify hasn't recorded as verified: %s",
-            len(not_verified),
-            ", ".join(not_verified),
+            event(
+                "Not verified, not archiving", count=len(not_verified), repos=",".join(not_verified)
+            )
         )
 
     if to_archive and not args.yes:
         location = web_location(config.github_api_url, config.github_org)
         prompt = f"Archive {len(to_archive)} repositories in {location}? Type yes: "
         if input(prompt).strip().lower() != "yes":
-            LOGGER.warning("Archive cancelled")
+            LOGGER.warning(event("Archive cancelled"))
+            log_finished("Run finished", started, {"result": "skipped"})
             return 0
 
-    github = GitHubClient(config.github_org, config.github_token, config.github_api_url, LOGGER)
+    github = GitHubClient(
+        config.github_org, config.github_token, config.github_api_url, LOGGER.getChild("github")
+    )
     successful = 0
     failed = 0
     for index, repo_name in enumerate(to_archive, 1):
-        LOGGER.info("[%d/%d] Archiving %s", index, len(to_archive), repo_name)
+        LOGGER.info(event("Archiving", repo=repo_name, index=index, total=len(to_archive)))
         try:
             github.archive_repository(repo_name)
         except APIError as exc:
+            LOGGER.error(event("Archive failed", repo=repo_name, status_code=exc.status, error=exc))
             state.log_archive(repo_name, "failed", str(exc))
             failed += 1
         else:
@@ -345,14 +411,19 @@ def cmd_archive(args: argparse.Namespace, config: AppConfig) -> int:
             successful += 1
         time.sleep(1)
 
-    LOGGER.info(
-        "Archive complete: %d archived, %d failed, %d already archived, %d not verified",
-        successful,
-        failed,
-        already_archived,
-        len(not_verified),
+    clean = failed == 0 and not not_verified
+    log_finished(
+        "Run finished",
+        started,
+        {
+            "result": "success" if clean else "failed",
+            "archived": successful,
+            "failed": failed,
+            "already_archived": already_archived,
+            "not_verified": len(not_verified),
+        },
     )
-    return 0 if failed == 0 and not not_verified else 1
+    return 0 if clean else 1
 
 
 def _verification_details(metadata: dict[str, Any]) -> str:
@@ -374,13 +445,13 @@ def _latest_entries(events: list[Any]) -> dict[str, dict[str, Any]]:
     are ignored.
     """
     latest: dict[str, dict[str, Any]] = {}
-    for event in events:
+    for entry in events:
         if (
-            isinstance(event, dict)
-            and isinstance(event.get("repo"), str)
-            and isinstance(event.get("status"), str)
+            isinstance(entry, dict)
+            and isinstance(entry.get("repo"), str)
+            and isinstance(entry.get("status"), str)
         ):
-            latest[event["repo"]] = event
+            latest[entry["repo"]] = entry
     return latest
 
 
@@ -426,6 +497,6 @@ def _pending_migration_repos(
     return pending
 
 
-def _event_timestamp(event: dict[str, Any]) -> str:
-    timestamp = event.get("timestamp") or event.get("checked_at")
+def _event_timestamp(entry: dict[str, Any]) -> str:
+    timestamp = entry.get("timestamp") or entry.get("checked_at")
     return timestamp if isinstance(timestamp, str) else ""

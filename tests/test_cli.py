@@ -327,8 +327,8 @@ def test_migrate_skips_repositories_that_already_completed(tmp_path, monkeypatch
         ("retry", "completed"),
         ("redone", "completed"),
     ]
-    assert "[1/3] Skipping done: its migration already completed" in caplog.text
-    assert "Migrations finished: 2 completed, 0 unconfirmed, 0 failed, 1 skipped" in caplog.text
+    assert 'Repository skipped | repo=done index=1 total=3 reason="already migrated"' in caplog.text
+    assert "result=success completed=2 unconfirmed=0 failed=0 skipped=1" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -337,12 +337,12 @@ def test_migrate_skips_repositories_that_already_completed(tmp_path, monkeypatch
         (
             MigrationResult("failed", None, "Forgejo rejected or failed the import: HTTP 409", 409),
             [("pending", "initiated")],
-            "Migrations finished: 0 completed, 1 unconfirmed, 0 failed, 0 skipped",
+            "result=success completed=0 unconfirmed=1 failed=0 skipped=0",
         ),
         (
             MigrationResult("completed", 9, "Forgejo finished the import"),
             [("pending", "initiated"), ("pending", "completed")],
-            "Migrations finished: 1 completed, 0 unconfirmed, 0 failed, 0 skipped",
+            "result=success completed=1 unconfirmed=0 failed=0 skipped=0",
         ),
     ],
 )
@@ -423,13 +423,8 @@ def test_archive_only_archives_repositories_verify_recorded_as_verified(
         "ok",
         "arrived-later",
     ]
-    assert (
-        "Not archiving 2 repositories that verify hasn't recorded as verified: gone, unchecked"
-        in caplog.text
-    )
-    assert (
-        "Archive complete: 2 archived, 0 failed, 0 already archived, 2 not verified" in caplog.text
-    )
+    assert "Not verified, not archiving | count=2 repos=gone,unchecked" in caplog.text
+    assert "result=failed archived=2 failed=0 already_archived=0 not_verified=2" in caplog.text
 
 
 def test_archive_stops_without_a_verification_report(tmp_path, monkeypatch, caplog) -> None:
@@ -454,8 +449,8 @@ output_dir = "{tmp_path}"
     )
     monkeypatch.setattr(cli, "GitHubClient", _FakeGitHubClient)
     monkeypatch.setattr(_FakeGitHubClient, "archived", [])
-    # configure_logging would point the logger at stdout and stop it reaching caplog.
-    monkeypatch.setattr(cli, "configure_logging", lambda _level: None)
+    # setup_logging would point the logger at the console and stop it reaching caplog.
+    monkeypatch.setattr(cli, "setup_logging", lambda *_args: None)
 
     assert main(["--config", str(config_path), "archive", "--yes"]) == 2
     assert not _FakeGitHubClient.archived
@@ -515,13 +510,11 @@ def test_archive_skips_repositories_that_are_already_archived(
     assert cli.cmd_archive(argparse.Namespace(yes=False), _config(tmp_path)) == 0
     assert prompts == ["Archive 2 repositories in github.com/source? Type yes: "]
     assert _FakeGitHubClient.archived == ["fresh", "failed-before"]
-    assert "Skipping was-archived: it was already archived on GitHub when it was exported" in (
-        caplog.text
+    assert 'Repository skipped | repo=was-archived reason="archived before export"' in caplog.text
+    assert (
+        'Repository skipped | repo=done-before reason="archived by an earlier run"' in caplog.text
     )
-    assert "Skipping done-before: an earlier archive run archived it" in caplog.text
-    assert "Archive complete: 2 archived, 0 failed, 2 already archived, 0 not verified" in (
-        caplog.text
-    )
+    assert "result=success archived=2 failed=0 already_archived=2 not_verified=0" in caplog.text
 
 
 def test_verify_carries_on_after_an_answer_is_cut_off(tmp_path, monkeypatch) -> None:

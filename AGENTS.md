@@ -128,6 +128,21 @@
 - Tokens come from the environment (`JOFLUX_GITHUB_TOKEN`,
   `JOFLUX_FORGEJO_TOKEN`, `JOFLUX_CODEBERG_TOKEN`) or the config file. Never
   log them or write them into the output files.
+- Log through `src/joflux/logging.py`: a fixed event phrase and its fields,
+  `LOGGER.info(event("Migrating", repo=..., index=..., total=...))`, never a
+  sentence with values in it. The stage is the component, and the API clients
+  log on `LOGGER.getChild("github")` or `"forgejo"`. Each stage logs exactly one
+  `Run finished` line with `result`, its counts and `duration`, after
+  `main()`'s `Run started`; a failure logs an ERROR with `error=` before it.
+  Advice for the reader goes in a `hint` field.
+- `LogFormat`, `Event` and the helpers beside them are a copy of infra-backup's
+  formatter (`backup/infra_backup.py` in netspeedy/containers), reflowed for
+  black at 100 columns and Python 3.11, with docstrings for pylint. It leaves
+  out infra-backup's S3 library component and its command table; helpers joflux
+  doesn't call, such as `startup()` and `log_size()`, stay so the copy is
+  whole. `setup_logging()` is joflux's own: it reads `JOFLUX_LOG_FORMAT`
+  (`console` or `json`). Change it with the other copies, and keep
+  `tests/test_logging.py` as the one test of the format.
 
 ## Workflow & Security Rules
 
