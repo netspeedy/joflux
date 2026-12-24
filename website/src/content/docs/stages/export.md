@@ -12,15 +12,15 @@ joflux --config joflux.toml export
 ```
 
 ```text title="Output"
-02:39:52 - INFO - Fetching repositories from GitHub org: my-github-org
-02:39:52 - INFO - Found 14 repositories
-02:39:52 - INFO - Inventory saved: migration_output/repos-inventory.json
-02:39:52 - INFO - Exported 14 repositories (3 private, 1 forks, 1 archived)
+2026-12-24T14:18:47Z INFO  export     Run started | version=0.1.10 build=0.1.10 config=joflux.toml
+2026-12-24T14:18:47Z INFO  github     Repositories listed | org=my-github-org repositories=14
+2026-12-24T14:18:47Z INFO  export     Inventory saved | file=migration_output/repos-inventory.json
+2026-12-24T14:18:47Z INFO  export     Run finished | result=success repositories=14 private=3 forks=1 archived=1 duration=0s
 ```
 
 It asks GitHub for every repository type in the organization, a hundred to a page, so private
-repositories are included as long as the token can see them. The counts on the last line are for
-what was saved, after any filter.
+repositories are included as long as the token can see them. `Repositories listed` counts what
+GitHub returned, and the counts on `Run finished` are for what was saved, after any filter.
 
 ## Filters
 

@@ -33,9 +33,8 @@ joflux --config joflux.toml archive --yes
 
 `archive` reads `verification-report.json` and archives a repository from the inventory only when
 its latest entry there is `verified`. One that `verify` recorded as `missing`, or never checked, is
-left as it is on GitHub. `archive` logs
-`Not archiving <n> repositories that verify hasn't recorded as verified:` with their names, counts
-them in the summary, and exits 1, so a script notices. Once they've arrived, run `verify` and then
+left as it is on GitHub. `archive` logs `Not verified, not archiving` with their count and names,
+counts them in `Run finished`, and exits 1, so a script notices. Once they've arrived, run `verify` and then
 `archive` again. If none are verified there's nothing to confirm, so it doesn't prompt.
 
 Without a verification report it doesn't start: it stops with
@@ -51,12 +50,12 @@ A `verified` entry says the repository was on the target with the counts in its 
 
 `archive` skips a repository that's already archived, whatever `verify` says about it: one the
 inventory says was archived on GitHub when you exported, and one whose latest entry in
-`archive-log.json` is `success`. It leaves it out of the prompt's count, counts it in the summary,
-and logs one of:
+`archive-log.json` is `success`. It leaves it out of the prompt's count, counts it in
+`Run finished`, and logs `Repository skipped` with the reason:
 
 ```text
-Skipping <repo>: it was already archived on GitHub when it was exported
-Skipping <repo>: an earlier archive run archived it
+2026-12-24T14:18:47Z INFO  archive    Repository skipped | repo=old-site reason="archived before export"
+2026-12-24T14:18:47Z INFO  archive    Repository skipped | repo=tools reason="archived by an earlier run"
 ```
 
 So running `archive` again only tries the ones that failed or weren't verified last time.
@@ -64,9 +63,9 @@ So running `archive` again only tries the ones that failed or weren't verified l
 ## What it does
 
 For each repository it asks GitHub to mark it archived, waiting a second between requests. Each one
-is logged in the shape `[<n>/<total>] Archiving <repo>`, and the summary at the end has the shape
-`Archive complete: <archived> archived, <failed> failed, <already> already archived,
-<not verified> not verified`.
+is logged as `Archiving | repo=<repo> index=<n> total=<total>`, a refusal from GitHub as an
+`Archive failed` error, and the run ends with
+`Run finished | result=... archived=<n> failed=<n> already_archived=<n> not_verified=<n>`.
 
 The GitHub token needs to be able to change repository settings for this; the earlier stages only
 need it to read and clone.

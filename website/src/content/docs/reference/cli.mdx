@@ -91,8 +91,23 @@ joflux archive [--yes]
 
 ## Logging
 
-Log lines go to standard output in the shape `HH:MM:SS - LEVEL - message`, with the level coloured
-when the output is a terminal. A config error is printed to standard error as
-`config error: <reason>` instead, because it happens before logging is set up.
+Each line has the time in UTC, the level, the part of joflux it comes from (the stage, or `github`
+or `forgejo` for an API client), a short message and its details as `key=value` fields after a
+`|`. Information and debug lines go to standard output, warnings and errors to standard error. Every
+stage starts with `Run started` and ends with one `Run finished` line carrying its `result`, its
+counts and its duration:
+
+```text title="Output"
+2026-12-24T14:18:47Z INFO  export     Run started | version=0.1.10 build=0.1.10 config=joflux.toml
+2026-12-24T14:18:47Z INFO  export     Run finished | result=success repositories=14 private=3 forks=1 archived=1 duration=0s
+```
+
+`JOFLUX_LOG_FORMAT=json` in the environment writes each line as one JSON object instead, with
+`time`, `level`, `component` and `msg` first and then the fields. An unknown value is warned about
+once and joflux logs in the console format. When the output goes straight to systemd's journal,
+each line starts with its journal priority in place of the time.
+
+A config problem is logged as `Config unusable`, with the file and the reason, before the stage
+starts.
 
 Every command exits 0, 1, 2 or 130; [Exit codes](/joflux/reference/exit-codes/) has what each means.

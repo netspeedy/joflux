@@ -36,16 +36,15 @@ details are worth knowing:
 Forgejo doesn't answer a request until it has finished that import, which can take many minutes
 for a repository with a long issue history. joflux waits up to `max_wait_time` seconds for each
 answer, an hour by default. If no answer has come back by then, it records the repository as
-`initiated`, logs `<repo> may still be importing; run monitor to check it` and moves on to the
+`initiated`, warns `Migration unconfirmed` with a hint to run `monitor`, and moves on to the
 next one, while Forgejo carries on with that import. A reverse proxy in front of Forgejo that gives
 up first, answering 504 (or 524 from Cloudflare), a connection that drops before the answer
 arrives, and an answer that's cut off partway or broken by a TLS error are treated the same way.
 joflux only records an import as `completed` from an answer it could read in full.
 
-joflux waits a second between requests. Each one is logged as it goes, in the shape
-`[<n>/<total>] Migrating <repo>`, and a summary at the end has the shape
-`Migrations finished: <completed> completed, <unconfirmed> unconfirmed, <failed> failed,
-<skipped> skipped`.
+joflux waits a second between requests. Each one is logged as it goes, as
+`Migrating | repo=<repo> index=<n> total=<total>`, and the run ends with
+`Run finished | result=... completed=<n> unconfirmed=<n> failed=<n> skipped=<n>`.
 
 ## What it writes
 
@@ -79,12 +78,12 @@ and it refuses a new migration with the same name until that repository is delet
 on the target before you migrate it again.
 
 Running `migrate` again skips every repository whose latest entry in `migration-log.json` is
-`completed`, logging `[<n>/<total>] Skipping <repo>: its migration already completed`, and sends a
+`completed`, logging `Repository skipped` with `reason="already migrated"`, and sends a
 new request for the rest, so a re-run retries what didn't finish. A repository that `failed` may
 have left a repository behind on the target, which has to be deleted first, as above.
 
 For a repository logged as `initiated`, the earlier import's repository is still on the target, so
-Forgejo refuses the new request with a 409. `migrate` then leaves its entry as it is, warns that
-it's left for `monitor`, and counts it as unconfirmed, so `monitor` keeps checking it. If you've
+Forgejo refuses the new request with a 409. `migrate` then leaves its entry as it is, warns
+`Repository left for monitor`, and counts it as unconfirmed, so `monitor` keeps checking it. If you've
 confirmed in the Forgejo web UI that the earlier import failed and deleted the repository on the
 target, the next run imports it again.

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .http import APIError, NoAnswerError, request_json
+from .logging import event
 
 
 @dataclass(frozen=True)
@@ -42,11 +43,15 @@ class ForgejoClient:
         try:
             data = request_json("GET", f"{self.url}/api/v1/orgs/{org_name}", self.headers)
         except APIError as exc:
-            self.logger.error("Failed to resolve target organization %s: %s", org_name, exc)
+            self.logger.error(
+                event("Organization lookup failed", org=org_name, status_code=exc.status, error=exc)
+            )
             return None
         if isinstance(data, dict) and isinstance(data.get("id"), int):
             return data["id"]
-        self.logger.error("Target organization response did not include an integer id")
+        self.logger.error(
+            event("Organization lookup failed", org=org_name, error="the answer has no integer id")
+        )
         return None
 
     def migrate_repository(
@@ -99,12 +104,19 @@ class ForgejoClient:
                 timeout=timeout,
             )
         except NoAnswerError as exc:
-            self.logger.warning("No answer from Forgejo for %s: %s", repo_name, exc)
+            self.logger.warning(event("Migration unanswered", repo=repo_name, error=exc))
             return MigrationResult(
                 "initiated", message=f"{exc}; Forgejo may still be importing the repository"
             )
         except APIError as exc:
-            self.logger.error("Migration failed for %s: %s", repo_name, exc.body or exc)
+            self.logger.error(
+                event(
+                    "Migration failed",
+                    repo=repo_name,
+                    status_code=exc.status,
+                    error=exc.body or exc,
+                )
+            )
             return MigrationResult(
                 "failed",
                 message=f"Forgejo rejected or failed the import: {exc}",
